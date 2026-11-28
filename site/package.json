@@ -16,7 +16,7 @@
     "start:container": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 0.0.0.0 --inspector-port 0",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "pretest": "node scripts/build-docs.mjs",
-    "test": "node --import ./tests/register-ts.mjs --test tests/console.test.mjs tests/docs.test.mjs",
+    "test": "node --import ./tests/register-ts.mjs --test tests/console.test.mjs tests/docs.test.mjs tests/balances.test.mjs",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

@@ -2,6 +2,11 @@ import { bls12_381 as bls } from "@noble/curves/bls12-381.js";
 import { env } from "cloudflare:workers";
 import { findRound, httpReader } from "../../lib/js/history";
 import { DEFAULT_PRICES, DEPLOY } from "./docs-content.generated";
+import {
+  atoms, fairShardKey, isAddress, openSessions, parseConsumers, parseRandStatus, parseTimelock,
+  publishedValue, spentAtoms, tokenBalanceKey, topAccounts,
+} from "./balances";
+import consumerList from "./consumers.json" with { type: "json" };
 export { deriveBytes, fastRequestValue } from "../../lib/js/derive";
 
 const encoder = new TextEncoder();
@@ -290,17 +295,6 @@ export async function getNetworkStatus(requestedRound?: number) {
   };
 }
 
-/** rng-token.lua BALANCE_BUCKETS (validator/anyhonest.mjs TOKEN_BUCKETS). */
-const TOKEN_BUCKETS = 256;
-/** The token's folded balance key: `balances-<n>`, n = the sum of the
- *  address's first four bytes mod TOKEN_BUCKETS (rng-token.lua balanceBucket).
- *  An address absent from its bucket holds 0. */
-function tokenBalanceKey(address: string) {
-  let sum = 0;
-  for (let i = 0; i < 4 && i < address.length; i++) sum += address.charCodeAt(i);
-  return `balances-${sum % TOKEN_BUCKETS}`;
-}
-
 export async function getAccountStatus(address: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(address)) throw new Error("address must be a 43-character AO address");
   const cfg = networkConfig();
@@ -315,5 +309,92 @@ export async function getAccountStatus(address: string) {
     beaconBalance: Number(beacon.balances[address] ?? 0),
     price: info.price.fast ?? info.price.beacon,
     unit: info.unit,
+  };
+}
+
+/** A published key, or null when absent (lib/balances.ts publishedValue). */
+async function readPublished<T>(node: string, pid: string, key: string, timeoutMs = 10_000): Promise<T | null> {
+  try {
+    const response = await fetch(`${node}/${pid}~process@1.0/now/${key}`,
+      { cache: "no-store", headers: { accept: "application/ao" }, signal: AbortSignal.timeout(timeoutMs) });
+    return publishedValue<T>(response.status, await response.text());
+  } catch { return null; }
+}
+
+type Purse = Array<{ n: number; price: number; sub: number }>;
+
+/** Everything `address` holds or has prepaid across the RNG processes. Atoms are decimal strings. */
+export async function getBalances(address: string) {
+  if (!isAddress(address)) throw new Error("address must be a 43-character AO address");
+  const cfg = extendedNetworkConfig();
+  type Fast = { balances?: Record<string, number>; purses?: Record<string, Purse>; rev?: number };
+  type FairAccount = { balance: number; reserved: number; nonce: number };
+  type FairSession = { session: string; player: string; status: string; round?: number; committedAt?: number };
+  const [prices, bucket, timelock, fast, fairAccounts, fairSessions] = await Promise.all([
+    getLivePrices(),
+    readPublished<Record<string, string>>(cfg.node, cfg.token, tokenBalanceKey(address)),
+    cfg.anyHonest ? readPublished<unknown>(cfg.node, cfg.anyHonest, "timelockstate") : null,
+    readPublished<Fast>(cfg.node, cfg.beacon, "beaconstate", 20_000),
+    cfg.fair ? readPublished<Record<string, FairAccount>>(cfg.node, cfg.fair, fairShardKey("accounts", address)) : null,
+    cfg.fair ? readPublished<Record<string, FairSession[]>>(cfg.node, cfg.fair, fairShardKey("sessions", address)) : null,
+  ]);
+  const unit = BigInt(prices.unit);
+  const t = timelock ? parseTimelock(timelock) : null;
+  const account = fairAccounts?.[address];
+  const sessions = Array.isArray(fairSessions?.[address]) ? openSessions(fairSessions[address]) : [];
+  return {
+    address, unit: prices.unit,
+    token: { atoms: bucket ? atoms(bucket[address]).toString() : null },
+    anyHonest: cfg.anyHonest ? {
+      process: cfg.anyHonest,
+      atoms: t ? (atoms(t.balances[address] ?? 0) * unit).toString() : null,
+      purse: t?.purses[address] ?? [],
+      subscriptions: (t?.subscriptions ?? []).filter((s) => s.subscriber === address),
+      checkpoint: t ? { rev: t.rev, round: t.round } : null,
+      price: prices.anyHonest,
+    } : null,
+    fast: {
+      process: cfg.beacon,
+      atoms: fast ? (atoms(fast.balances?.[address] ?? 0) * unit).toString() : null,
+      purse: fast?.purses?.[address] ?? [],
+      price: prices.fast,
+    },
+    fair: cfg.fair ? {
+      process: cfg.fair,
+      account: account ? { balance: atoms(account.balance).toString(), reserved: atoms(account.reserved).toString(), nonce: account.nonce } : null,
+      sessions: sessions.map((s) => ({ session: s.session, player: s.player, status: s.status, round: s.round ?? null })),
+      requestAtoms: String(prices.fairRequestAtoms),
+    } : null,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+/** The listed consumers' beacon credit and published `randstatus`, and the top accounts by credit. */
+export async function getConsumers() {
+  const cfg = extendedNetworkConfig();
+  const consumers = parseConsumers(consumerList);
+  const [prices, timelock, statuses] = await Promise.all([
+    getLivePrices(),
+    cfg.anyHonest ? readPublished<unknown>(cfg.node, cfg.anyHonest, "timelockstate") : null,
+    Promise.all(consumers.map((c) => readPublished<unknown>(c.node, c.process, "randstatus").then(parseRandStatus))),
+  ]);
+  const unit = BigInt(prices.unit);
+  const t = timelock ? parseTimelock(timelock) : null;
+  const credit = (who: string) => t ? (atoms(t.balances[who] ?? 0) * unit).toString() : null;
+  const labels = new Map<string, string>(consumers.map((c) => [c.process, c.label]));
+  if (cfg.fair) labels.set(cfg.fair, "Fair play");
+  return {
+    unit: prices.unit,
+    price: { anyHonest: prices.anyHonest.request, fast: prices.fast.request },
+    checkpoint: t ? { rev: t.rev, round: t.round } : null,
+    rows: consumers.map((c, i) => {
+      const status = statuses[i];
+      const price = status?.beacon === cfg.beacon ? prices.fast.request : prices.anyHonest.request;
+      return { ...c, atoms: credit(c.process), status,
+        spent: status?.source === "randao" ? spentAtoms(status.requests, price, prices.unit).toString() : null };
+    }),
+    top: t ? topAccounts(t.balances, 20).map((r) => ({ account: r.account, label: labels.get(r.account) ?? null,
+      atoms: (BigInt(r.credit) * unit).toString() })) : [],
+    checkedAt: new Date().toISOString(),
   };
 }

@@ -1,0 +1,20 @@
+[
+  {"label":"Game shard s1","process":"R12zkowxcwuELX8FCRnhJxY2gNDz7ZZ2cjK9h7POvKk","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Game shard s2","process":"H2prUcG99N-CBkVGS1E43XfYr86aEgkS7diZ_0YiWZo","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Game shard s3","process":"9bFftowui_ox7_N8K_W103Mi8tQBB2v3U36m56KaZds","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Game shard s4","process":"JyiF2K50UqjGMrGgJIoawg5Naitozu5cb-TdRAl4EvI","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Game shard s5","process":"QNseOGyYQJGIIq1sz_2stpOC7uOI0tRGbXBFoz2zbZI","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Game shard s6","process":"cp8tk9rq0rPoYJn6MSP5abqMcDJCH8wwGP1w9BGf8Ss","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Game shard s7","process":"iCcxUHJ-N8MeDD2kCBjpMo4YJZZnieWJgBJaoaox4HI","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Game shard s8","process":"cthllmwJytSSK9-pJ_1WLHzoxzAnRGgLdM2Q1kHTbEY","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Hunt worker 1","process":"BDV7BcYggiIQBiWomKhCq9-qCeci6KyEY5iI3iyAdYs","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Hunt worker 2","process":"UVL5mhJeW7lyJKjRcG1DpDM4ZNYURUzFxPmJ3fxwMbA","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Hunt worker 3","process":"ZKDUxy2m8qILNUTwBxCTLwAbu-RHIvGxEj9avg_Do_g","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Hunt worker 4","process":"SlyQpZR9nl5YVX_sYgf3PGQCWRtVf6nAaROW4VFNHV0","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Hunt worker 5","process":"-a80euaX0-I79ZWmMasfmm4-KaQxwSSg-8viAyX5Lsg","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Battle worker 1","process":"jAXJ0p7odgfxNqjBeiXrkjwnvN-TQl7ZONgY3GjIu5c","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Battle worker 2","process":"i4g6FJCek2cKNnpgK8Q9rx-6T8FybE27okKFVbsqcEo","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Battle worker 3","process":"ZUvtXEphNoAaX-X5mchnhIR-GtPozEhg1b9oqMSY9s4","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Battle worker 4","process":"NQJu5kGzVWYPmEggssjLzly656xn6i4DXlNfvyp8Quk","node":"https://hyperbeam.paralithmarkets.com"},
+  {"label":"Battle worker 5","process":"TfBHIYI8PW_I2T3XRnXND_tqUyK6WYLaEDlJkXPAufo","node":"https://hyperbeam.paralithmarkets.com"}
+]

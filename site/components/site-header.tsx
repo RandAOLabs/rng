@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- full reloads avoid broken Vinext client navigation */
 import Image from "next/image";
 
-type ActivePage = "why" | "how" | "try" | "use" | "dao" | "validators" | "docs";
+type ActivePage = "why" | "how" | "try" | "use" | "dao" | "validators" | "balances" | "docs";
 type Props = { active?: ActivePage };
 
 const navigation: Array<{ key: ActivePage; label: string; href: string }> = [
@@ -11,6 +11,7 @@ const navigation: Array<{ key: ActivePage; label: string; href: string }> = [
   { key: "use", label: "Use it", href: "/use" },
   { key: "dao", label: "DAO", href: "/dao" },
   { key: "validators", label: "Validators", href: "/validators" },
+  { key: "balances", label: "Balances", href: "/balances" },
   { key: "docs", label: "Docs", href: "/docs" },
 ];
 
