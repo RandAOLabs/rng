@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLivePoll } from "../hooks/use-live-poll";
-import { connectWallet } from "../lib/wallet";
+import { connectWallet, disconnectWallet, followWallet } from "../lib/wallet";
 import {
   describeAction, duration, ownersLabel, percent, tally, tokens, yapUrl,
   type DaoInfo, type DaoProposal, type DaoStake, type GovOwners,
@@ -56,14 +56,26 @@ export function DaoConsole() {
     finally { setBusy(null); }
   }
 
-  const connect = () => action("Connecting", async () => {
-    const next = await connectWallet();
-    setAddress(next);
+  async function loadStake(next: string) {
     const response = await fetch(`/api/dao?address=${encodeURIComponent(next)}`, { cache: "no-store" });
     const body = await response.json() as { stake?: DaoStake; error?: string };
     if (!response.ok) throw new Error(body.error || "stake unavailable");
     setStake(body.stake ?? null);
+  }
+  /** The wallet's address became `next` (null: gone). */
+  function link(next: string | null) {
+    setAddress(next); setStake(null);
+    if (next) void loadStake(next).catch(() => undefined);
+  }
+  const linkRef = useRef(link);
+  useEffect(() => { linkRef.current = link; });
+  useEffect(() => followWallet((next) => linkRef.current(next)), []);
+  const connect = () => action("Connecting", async () => {
+    const next = await connectWallet();
+    setAddress(next);
+    await loadStake(next);
   });
+  const disconnect = () => action("Disconnecting", async () => { await disconnectWallet(); link(null); });
 
   const info = dao?.info;
   const proposals = dao?.proposals ?? [];
@@ -110,6 +122,7 @@ export function DaoConsole() {
           </Stats>
           {info && <p>Quorum {percent(info.QuorumBps)} of staked RNG. Passes above {percent(info.PassBps)} yes; vetoed above {percent(info.VetoBps)} veto.</p>}
           {address && <p>Your stake ({short(address)}): {tokens(stake?.active ?? "0", denom)} active, {tokens(stake?.cooling ?? "0", denom)} cooling{stake?.releaseAt ? `, withdrawable ${when(stake.releaseAt)}` : ""}.</p>}
+          {address && <div><button className="button" onClick={() => void disconnect()} disabled={Boolean(busy)}>Disconnect</button></div>}
           {!address && dao?.configured && <div><button className="button" onClick={() => void connect()} disabled={Boolean(busy)}>Show my stake</button></div>}
         </Section>
 

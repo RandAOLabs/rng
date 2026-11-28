@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLivePoll } from "../hooks/use-live-poll";
 import { findRequest, payAndRequestTags, type RequestRecord } from "../../lib/js/fair-client";
 import { fastRequestValue } from "../../lib/js/derive";
-import { connectWallet, hasWallet, sendMessage } from "../lib/wallet";
+import { connectWallet, disconnectWallet, followWallet, hasWallet, sendMessage } from "../lib/wallet";
 import { RNG_MARKET_URL } from "../lib/market";
 import { SiteFooter, SiteHeader } from "./site-header";
 
@@ -79,10 +79,14 @@ export function TryConsole() {
 
   useLivePoll(() => Promise.all([refreshStatus(), refreshAnyHonest()]).then(() => setStatusError(null)).catch((problem) => setStatusError(problem instanceof Error ? problem.message : "status unavailable")));
 
-  useEffect(() => {
-    const wallet = window.setTimeout(() => setWalletPresent(hasWallet()), 0);
-    return () => window.clearTimeout(wallet);
-  }, []);
+  // Restore the wallet silently on load, and follow Wander arriving late,
+  // switching account, or locking (lib/wallet.ts followWallet).
+  const followRef = useRef((next: string | null) => {
+    setWalletPresent(hasWallet());
+    setAddress(next);
+    if (next) void refreshAccount(next).catch(() => undefined); else setAccount(null);
+  });
+  useEffect(() => followWallet((next) => followRef.current(next)), []);
 
   async function derive() {
     setDeriving(true); setError(null);
@@ -125,6 +129,9 @@ export function TryConsole() {
     if (typeof reply.error === "string") throw new Error(reply.error);
   }
 
+  const onDisconnect = () => walletAction("Disconnecting wallet", async () => {
+    await disconnectWallet(); setAddress(null); setAccount(null);
+  });
   const onConnect = () => walletAction("Connecting wallet", async () => {
     const next = await connectWallet(); setAddress(next); await refreshAccount(next);
   });
@@ -220,7 +227,7 @@ export function TryConsole() {
           <p className="muted">2-of-3 threshold BLS on demand. Safe unless 2 of 3 operators collude.</p>
           <ol className="wallet-steps">
             <li className={address ? "done" : "active"}><span>1</span><div><strong>Connect Wander</strong><small>{address ?? "Not connected"}</small></div>
-              <button className="button" onClick={onConnect} disabled={Boolean(address) || Boolean(busy)}>{address ? "Connected" : walletPresent ? "Connect" : "No wallet"}</button></li>
+              <button className="button" onClick={address ? onDisconnect : onConnect} disabled={Boolean(busy)}>{address ? "Disconnect" : walletPresent ? "Connect" : "No wallet"}</button></li>
             <li className={(account?.tokenBalance ?? 0) >= ((status?.price ?? 3) * 3) ? "done" : address ? "active" : ""}><span>2</span><div><strong>Get RNG</strong><small>Wallet {account ? `${account.tokenBalance} RNG` : "—"}</small></div>
               <a className="button" href={RNG_MARKET_URL} target="_blank" rel="noreferrer">Buy RNG</a></li>
             <li className={(account?.beaconBalance ?? 0) >= (status?.price ?? 3) ? "done" : account ? "active" : ""}><span>3</span><div><strong>Fund Fast</strong><small>Credit {account ? `${account.beaconBalance} RNG` : "—"}</small></div>

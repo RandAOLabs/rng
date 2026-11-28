@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLivePoll } from "../hooks/use-live-poll";
 import { formatRng, isAddress } from "../lib/balances";
-import { connectWallet } from "../lib/wallet";
+import { connectWallet, disconnectWallet, followWallet } from "../lib/wallet";
 import { Section, Stat, Stats } from "./page-section";
 import { SiteFooter, SiteHeader } from "./site-header";
 
@@ -52,6 +52,8 @@ export function BalancesConsole() {
   const [input, setInput] = useState("");
   const [address, setAddress] = useState<string | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
+  const [linked, setLinked] = useState<string | null>(null);
+  const linkedRef = useRef<string | null>(null);
   const [consumers, setConsumers] = useState<Consumers>();
   const [consumersDown, setConsumersDown] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -86,11 +88,24 @@ export function BalancesConsole() {
     await loadAccount(who);
   }
   const show = (who: string) => action("Reading", () => lookUp(who));
-  const connect = () => action("Connecting", async () => {
-    const who = await connectWallet();
-    setInput(who);
-    await lookUp(who);
-  });
+  /** The wallet's address became `who` (null: gone). A pasted lookup stays put. */
+  function link(who: string | null) {
+    const before = linkedRef.current;
+    linkedRef.current = who;
+    setLinked(who);
+    if (who) {
+      setInput(who); setAddress(who); setAccount(null);
+      void loadAccount(who).catch(() => undefined);
+    } else if (before) {
+      setAddress((shown) => (shown === before ? null : shown));
+      setAccount((shown) => (shown && shown.address === before ? null : shown));
+    }
+  }
+  const linkRef = useRef(link);
+  useEffect(() => { linkRef.current = link; });
+  useEffect(() => followWallet((who) => linkRef.current(who)), []);
+  const connect = () => action("Connecting", async () => link(await connectWallet()));
+  const disconnect = () => action("Disconnecting", async () => { await disconnectWallet(); link(null); });
 
   const unit = account?.unit ?? consumers?.unit ?? 1_000_000;
   const ah = account?.anyHonest;
@@ -110,7 +125,9 @@ export function BalancesConsole() {
             </label>
             <div className="balances-actions">
               <button className="button" type="submit" disabled={Boolean(busy)}>Look up</button>
-              <button className="button" type="button" onClick={() => void connect()} disabled={Boolean(busy)}>Connect Wander</button>
+              {linked
+                ? <button className="button" type="button" onClick={() => void disconnect()} disabled={Boolean(busy)}>Disconnect</button>
+                : <button className="button" type="button" onClick={() => void connect()} disabled={Boolean(busy)}>Connect Wander</button>}
             </div>
           </form>
           {address && <p><code>{address}</code></p>}
