@@ -1,0 +1,108 @@
+{
+  "processes": {
+    "Qd3TTYnDJOM4Ubc9zqG5jQTEYyVyeRpiQBy9ikJ8IS8": {
+      "role": "token",
+      "scheduler": "wsvKGMqtgzC2o_ytj4Kmbe8d4kBqpenXF2yoWBe8K14",
+      "executionDevice": "wasm-patch@1.0",
+      "sourceSha256": "fc4e4d84efda12b8e9ad478c8084dc7101716fd2d977925da0c2a73901fdd18d",
+      "imageSha256": "0c60afa6518021c25b2b41ec6696e74733c2801d750c1e091446582d8f9c5f95",
+      "at": "2026-11-29T12:17:48.747Z"
+    },
+    "yapeumybu2XG67iCachG2P844xLYu-l6cFKZhh39oOg": {
+      "role": "dao",
+      "scheduler": "wsvKGMqtgzC2o_ytj4Kmbe8d4kBqpenXF2yoWBe8K14",
+      "executionDevice": "lua-patch@1.0",
+      "sourceSha256": "e207c1c9a7135c88f02b98a0f8883cf6f307ce72273a508e88010ba476e4012f",
+      "at": "2026-11-29T12:18:10.670Z"
+    },
+    "Syr7at_bMxVPTf6q7REH3_3V7D8XZP8O2Fvk-788HYo": {
+      "role": "beacon",
+      "scheduler": "wsvKGMqtgzC2o_ytj4Kmbe8d4kBqpenXF2yoWBe8K14",
+      "executionDevice": "wasm-patch@1.0",
+      "sourceSha256": "efec0eb44066ad20cd7e12ea803ff75d54dd7cef3b1aa29ab35274e0906922e9",
+      "imageSha256": "0c60afa6518021c25b2b41ec6696e74733c2801d750c1e091446582d8f9c5f95",
+      "at": "2026-11-29T12:18:20.142Z"
+    },
+    "ADXSgaZBjk0gg6gU3jWYvPwOImGUBT5KB6vVANV5Pxg": {
+      "role": "fair",
+      "scheduler": "wsvKGMqtgzC2o_ytj4Kmbe8d4kBqpenXF2yoWBe8K14",
+      "executionDevice": "wasm-patch@1.0",
+      "sourceSha256": "451ac623456718185db27fe2a959b8dd084b8aa8f7288112e8db402aac3ff89b",
+      "imageSha256": "0c60afa6518021c25b2b41ec6696e74733c2801d750c1e091446582d8f9c5f95",
+      "at": "2026-11-29T12:19:35.782Z"
+    },
+    "HozMLO4Nzetc2MTFgi_rGz-W4urZGrgymzCVuMFufDU": {
+      "role": "fast",
+      "scheduler": "wsvKGMqtgzC2o_ytj4Kmbe8d4kBqpenXF2yoWBe8K14",
+      "executionDevice": "wasm-patch@1.0",
+      "sourceSha256": "32ee1a983b84e05eb74633e26430fea81f9b40c029e035ebf0428dd226ea7654",
+      "imageSha256": "0c60afa6518021c25b2b41ec6696e74733c2801d750c1e091446582d8f9c5f95",
+      "at": "2026-11-29T12:19:50.063Z"
+    }
+  },
+  "deployer": "DA9qhP25ZPz6MHIhO-7aNHDN3LsTAL7yCKYIkqr13Z8",
+  "tokenTicker": "RNG",
+  "genesis": {
+    "rows": [
+      {
+        "role": "deployer",
+        "address": "DA9qhP25ZPz6MHIhO-7aNHDN3LsTAL7yCKYIkqr13Z8",
+        "atoms": "1000000000000000"
+      }
+    ],
+    "reserveRng": 200000000,
+    "treasuryRng": 50000000,
+    "validatorRng": 100000
+  },
+  "scheduler": "wsvKGMqtgzC2o_ytj4Kmbe8d4kBqpenXF2yoWBe8K14",
+  "node": "https://rng-hb.tylerw.ai",
+  "token": "Qd3TTYnDJOM4Ubc9zqG5jQTEYyVyeRpiQBy9ikJ8IS8",
+  "dao": "yapeumybu2XG67iCachG2P844xLYu-l6cFKZhh39oOg",
+  "daoRules": {
+    "Dao-Name": "RNG DAO",
+    "Dao-Token": "Qd3TTYnDJOM4Ubc9zqG5jQTEYyVyeRpiQBy9ikJ8IS8",
+    "Dao-Ticker": "RNG",
+    "Dao-Denomination": "6",
+    "Proposal-Threshold": "25000000000",
+    "Proposal-Deposit": "5000000000",
+    "Voting-Period": "86400000",
+    "Quorum-Bps": "1000",
+    "Pass-Bps": "5000",
+    "Veto-Bps": "3334",
+    "Unstake-Delay": "1209600000",
+    "Max-Active-Proposals": "20",
+    "Max-Proposals-Per-Proposer": "1"
+  },
+  "beacon": "Syr7at_bMxVPTf6q7REH3_3V7D8XZP8O2Fvk-788HYo",
+  "expectedCode": {
+    "beacon": {
+      "code": "",
+      "version": 0,
+      "sourceSha256": "efec0eb44066ad20cd7e12ea803ff75d54dd7cef3b1aa29ab35274e0906922e9"
+    },
+    "fair": {
+      "code": "",
+      "version": 0,
+      "sourceSha256": "451ac623456718185db27fe2a959b8dd084b8aa8f7288112e8db402aac3ff89b"
+    },
+    "fast": {
+      "code": "",
+      "version": 0,
+      "sourceSha256": "32ee1a983b84e05eb74633e26430fea81f9b40c029e035ebf0428dd226ea7654"
+    }
+  },
+  "predecessor": "",
+  "owners": {
+    "beacon": {
+      "dao": "yapeumybu2XG67iCachG2P844xLYu-l6cFKZhh39oOg"
+    },
+    "fair": {
+      "dao": "yapeumybu2XG67iCachG2P844xLYu-l6cFKZhh39oOg"
+    },
+    "fast": {
+      "dao": "yapeumybu2XG67iCachG2P844xLYu-l6cFKZhh39oOg"
+    }
+  },
+  "fair": "ADXSgaZBjk0gg6gU3jWYvPwOImGUBT5KB6vVANV5Pxg",
+  "fast": "HozMLO4Nzetc2MTFgi_rGz-W4urZGrgymzCVuMFufDU"
+}
