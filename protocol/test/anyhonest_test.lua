@@ -1893,6 +1893,106 @@ function runRefusalTests()
   return table.concat(lines, "\n")
 end
 
+--- Deliver-To: a wallet (a crank) pays for a request whose result is pushed
+--- to a process it names, each entry carrying the requester and the arrival
+--- time. Refusals and abandonment push nothing to that process.
+function runDeliverToTests()
+  local U = F.unit
+  local function a43(s) return (s .. string.rep("_", 43)):sub(1, 43) end
+  local CRANK, POOR, CASINO = a43("crank"), a43("poor"), a43("casino")
+  base = { ["scheduler-location"] = F.sched, process = base.process, timelockrev = "1",
+    timelockstate = encode({ owners = { dao = "", wallet = true, approved = "", approvedAt = 0, code = { sha = "", version = 0 } } }) }
+  Timelock = { rev = 0 }
+  local r, ob = configure(F.config)
+  check("deliver-to: genesis", r.ok == true and Timelock.params.h == F.h, r.error)
+  check("deliver-to: advertised", info().features[#info().features] == "deliver-to")
+  for i, v in ipairs(F.v) do
+    send(delivery(F.token, { Action = "Credit-Notice", Sender = F.owner, Quantity = tostring(25000 * U), ["X-For"] = v,
+      ["X-Bond"] = "true", Reference = "t" .. i }))
+    ready(v)
+  end
+  send(delivery(F.token, { Action = "Credit-Notice", Sender = F.owner, Quantity = tostring(40 * U), ["X-For"] = CRANK, Reference = "t4" }))
+  send(delivery(F.token, { Action = "Credit-Notice", Sender = F.game, Quantity = tostring(40 * U), Reference = "t5" }))
+  check("deliver-to: funded", Timelock.balances[CRANK] == 40 and Timelock.balances[F.game] == 40)
+  local function crank(id, to, signer)
+    return send(wallet(signer or CRANK, { Action = "Request-Random", Tier = "any-honest", ["Request-Id"] = id, ["Deliver-To"] = to }))
+  end
+
+  -- Refused: nothing charged, nothing bound, nothing pushed anywhere.
+  for _, bad in ipairs({ "short", F.beacon, F.token }) do
+    r, ob = crank("bad-1", bad)
+    check("deliver-to: " .. bad .. " refused", r.error == "Bad-Deliver-To" and next(ob) == nil
+      and Timelock.balances[CRANK] == 40 and seenOf(CRANK .. "|bad-1") == nil, encode(r))
+  end
+  r, ob = crank("poor-1", CASINO, POOR)
+  check("deliver-to: an unfunded sender is refused, nothing pushed to Deliver-To", r.error == "Insufficient-Balance"
+    and next(ob) == nil, encode(ob))
+  r, ob = send(delivery(F.game, { Action = "Request-Random", Tier = "fast", ["Request-Id"] = "g-bad", ["Deliver-To"] = CASINO }))
+  check("deliver-to: a process's refusal goes to the process, never to Deliver-To", r.error == "Tier-Unavailable"
+    and ob["rng-error"] and ob["rng-error"].target == F.game and Timelock.balances[F.game] == 40, encode(ob))
+  r, ob = send(delivery(F.game, { Action = "Request-Random", ["Request-Id"] = "g-bad2", ["Deliver-To"] = "short" }))
+  check("deliver-to: a process's bad Deliver-To told to the process", r.error == "Bad-Deliver-To"
+    and ob["rng-error"] and ob["rng-error"].target == F.game, encode(ob))
+
+  -- Accepted: the crank pays; a redelivery of the same id is not charged again.
+  r = crank("jackpot-1/1", CASINO)
+  local rd, atCasino = r.round, clock
+  check("deliver-to: bound and charged to the sender", r.round == Timelock.next and r.deliverTo == CASINO
+    and Timelock.balances[CRANK] == 36 and Timelock.pending[tostring(rd)][1].deliverTo == CASINO, encode(r))
+  r, ob = crank("jackpot-1/1", CASINO)
+  check("deliver-to: the same id again is a duplicate, never a second value", r.duplicate == true and next(ob) == nil
+    and Timelock.balances[CRANK] == 36 and #Timelock.pending[tostring(rd)] == 1, encode(r))
+  r = request("g-1")
+  eq("deliver-to: the process's own request in the same round", r.round, rd)
+  r = crank("jackpot-9/1", F.game)
+  local atGame = clock
+  r = send(wallet(CRANK, { Action = "Request-Random", ["Request-Id"] = "w-1" }))
+  check("deliver-to: four requests in the round", r.round == rd and #Timelock.pending[tostring(rd)] == 4
+    and Timelock.balances[CRANK] == 28, encode(r))
+  commit(A, rd, "dt1a"); commit(B, rd, "dt1b"); commit(C, rd, "dt1c")
+  reveal(A, rd, "dt1a"); reveal(B, rd, "dt1b")
+  r, ob = reveal(C, rd, "dt1c")
+  check("deliver-to: round finalized", type(r.value) == "string" and #r.value == 64, encode(r))
+  local function want(requester, id)
+    return rng.hex(rng.sha256("hyperbeam/rng/any-honest/v1/request|" .. r.value .. "|" .. requester .. "|" .. id))
+  end
+  local toCasino = ob["rng-result-1"] and ob["rng-result-1"].target == CASINO and json.decode(ob["rng-result-1"].Data)
+  local e = toCasino and toCasino.results[1]
+  check("deliver-to: RNG-Result pushed to Deliver-To with requester and arrival time", toCasino
+    and ob["rng-result-1"].Action == "RNG-Result" and #toCasino.results == 1 and e.requestId == "jackpot-1/1"
+    and e.requester == CRANK and e.at == atCasino and e.round == rd and e.value == want(CRANK, "jackpot-1/1")
+    and toCasino.round == rd and toCasino.value == r.value, encode(ob))
+  local toGame = ob["rng-result-2"] and ob["rng-result-2"].target == F.game and json.decode(ob["rng-result-2"].Data)
+  check("deliver-to: a process's own entry keeps its shape; the delivered one names its requester", toGame
+    and #toGame.results == 2 and toGame.results[1].requestId == "g-1" and toGame.results[1].requester == nil
+    and toGame.results[1].at == nil and toGame.results[1].value == want(F.game, "g-1")
+    and toGame.results[2].requestId == "jackpot-9/1" and toGame.results[2].requester == CRANK
+    and toGame.results[2].at == atGame, encode(ob))
+  local pushes = 0
+  for _, m in pairs(ob) do if m.Action == "RNG-Result" then pushes = pushes + 1 end end
+  eq("deliver-to: nothing pushed to the wallet itself", pushes, 2)
+  local rec = json.decode(base["beaconround-" .. (rd % 8)])
+  check("deliver-to: the round record names where each value went", rec.round == rd and #rec.requests == 4
+    and rec.requests[1].deliverTo == CASINO and rec.requests[2].deliverTo == nil
+    and rec.requests[4].value == want(CRANK, "w-1"), encode(rec.requests))
+
+  -- Abandoned: refunded to the sender, nothing pushed to Deliver-To.
+  r = crank("jackpot-2/1", CASINO)
+  local stuck = r.round
+  check("deliver-to: a second request bound", stuck == rd + 1 and Timelock.balances[CRANK] == 24, encode(r))
+  tick(30000)
+  r, ob = tick(30000)
+  local told = false
+  for _, m in pairs(ob) do if m.target == CASINO then told = true end end
+  check("deliver-to: an abandoned request is refunded and Deliver-To is told nothing", Timelock.balances[CRANK] == 28
+    and Timelock.pending[tostring(stuck)] == nil and not told, encode(ob))
+  r, ob = crank("jackpot-2/1", CASINO)
+  check("deliver-to: an abandoned id stays spent for the guard window", r.duplicate == true
+    and Timelock.balances[CRANK] == 28, encode(r))
+  lines[#lines + 1] = passed .. " passed, " .. failed .. " failed"
+  return table.concat(lines, "\n")
+end
+
 --- The beacon may cost a little more as it is used, never in proportion to
 --- use. The same messages (credit a fresh payer, withdraw it all, Get-Info)
 --- are timed and their published bytes summed with 100, 4,000 and 20,000
@@ -1987,6 +2087,8 @@ function rngtest()
     runTimelockTests()
     lines[#lines] = nil
     runRefusalTests()
+    lines[#lines] = nil
+    runDeliverToTests()
     lines[#lines] = nil
     return runCostTests()
   end)

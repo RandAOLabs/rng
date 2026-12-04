@@ -224,6 +224,24 @@ per process; docs/PERMISSIONLESS.md, "State bounds").
 `health` is `ok`, `degraded` or `halted` (fewer eligible validators than
 `minCommits`); the console shows a banner when it is not `ok`.
 
+## Deliver-To
+
+A `Request-Random` may carry `Deliver-To: <process>`. The sender (any signer,
+usually a wallet) pays the request price from its own balance, and at finalize
+the `RNG-Result` goes to that process instead of the sender. Each delivered
+entry carries `requester` (who paid) and `at` (the request's arrival time,
+scheduler ms) beside `requestId`, `round` and `value`; the value is still
+`H(round value | requester | requestId)`. A process's own entries keep their
+old shape.
+
+Errors are never pushed to `Deliver-To`: a refused request is charged nothing,
+and an abandoned one is refunded to the sender, so the named process hears only
+results. It decides which to believe (for example, only a request that arrived
+after it locked its bets). This lets a process on a node the beacon's node does
+not trust get values: a wallet carries the request, and the beacon's push is
+admitted where the beacon's node is trusted. `Deliver-To` may not be the beacon
+or its token.
+
 ## Secure subscriptions
 
 Only AO processes may create a push subscription. `Subscribe` binds the process

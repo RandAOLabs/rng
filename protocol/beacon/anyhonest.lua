@@ -106,7 +106,7 @@ local function freshState()
     next = 1,              -- the round taking requests and commits
     opens = {},            -- "r" -> round being built (see openRound): `next`, plus older ones revealing
     recent = {},           -- finalized round numbers, oldest first (cracked rounds finish late)
-    pending = {},          -- "r" -> list of { requester, requestId, charged }
+    pending = {},          -- "r" -> list of { requester, requestId, charged[, deliverTo] }
     rounds = {},           -- "r" -> finalized record
     balances = {}, accrued = {}, accruedAtoms = {}, protocolAccrued = 0,
     -- Pay at deposit: address -> purse (lib/rng.lua), its balance as batches
@@ -954,14 +954,20 @@ local function finalize(base, o, now)
   local sponsorRemainder = distributeAtoms(payees, int(o.sponsorAtoms, 0))
   Timelock.foundationReserveAtoms = int(Timelock.foundationReserveAtoms, 0) + sponsorRemainder
 
-  local byRequester, order, served, requests = {}, {}, 0, {}
+  -- Pushed to the process that asked, or to the one it named (Deliver-To).
+  local byTarget, order, served, requests = {}, {}, 0, {}
   for _, p in ipairs(Timelock.pending[key] or {}) do
-    local out = byRequester[p.requester]
-    if not out then out = {}; byRequester[p.requester] = out; if p.process then order[#order + 1] = p.requester end end
+    local target = p.deliverTo or (p.process and p.requester) or nil
     local v = rng.hex(rng.sha256("hyperbeam/rng/any-honest/v1/request|" .. value .. "|" .. p.requester .. "|" .. p.requestId))
-    out[#out + 1] = { requestId = p.requestId, round = r, value = v }
+    if target then
+      local out = byTarget[target]
+      if not out then out = {}; byTarget[target] = out; order[#order + 1] = target end
+      local entry = { requestId = p.requestId, round = r, value = v }
+      if p.deliverTo then entry.requester, entry.at = p.requester, int(p.at, 0) end
+      out[#out + 1] = entry
+    end
     -- In the round record too, so a wallet reads its value directly.
-    requests[#requests + 1] = { requester = p.requester, requestId = p.requestId, value = v }
+    requests[#requests + 1] = { requester = p.requester, requestId = p.requestId, value = v, deliverTo = p.deliverTo }
     served = served + 1
     -- A paid one-shot request has a fixed price: 1 RNG to the Treasury and
     -- the remaining provider pool split among every contributor.
@@ -973,9 +979,9 @@ local function finalize(base, o, now)
   end
 
   local outbox = {}
-  for i, requester in ipairs(order) do
-    outbox["rng-result-" .. i] = { target = requester, Action = "RNG-Result",
-      Data = encode({ round = r, tier = "any-honest", value = value, results = byRequester[requester] }) }
+  for i, target in ipairs(order) do
+    outbox["rng-result-" .. i] = { target = target, Action = "RNG-Result",
+      Data = encode({ round = r, tier = "any-honest", value = value, results = byTarget[target] }) }
   end
 
   -- Paid subscriptions are bound before reveal and receive an authenticated
@@ -1207,10 +1213,23 @@ H["Withdraw"] = function(base, msg, from)
   return reply(base, { withdrawn = amount }, { ["rng-withdraw"] = transferOut(from, amount, "RNG balance withdrawal") })
 end
 
+--- `Deliver-To` (any signer, the sender still pays): the result is pushed to
+--- that process instead, each entry naming its `requester` and arrival `at`.
+--- Errors never go there: a failed request costs its sender nothing, and an
+--- error pushed to someone else's process could make it give up a request.
+local function deliverToOf(msg)
+  local to = msg["Deliver-To"] or msg.DeliverTo or msg["Deliver_To"]
+  if to == nil or to == "" then return nil end
+  if not isAoAddress(to) or to == Timelock.self or to == Timelock.token then return false end
+  return to
+end
+
 H["Request-Random"] = function(base, msg, from, now)
   if not from then return fail(base, "Unsigned") end
   local requestId = msg["Request-Id"]
   local ctx = { requestId = requestId }
+  local deliverTo = deliverToOf(msg)
+  if deliverTo == false then return fail(base, "Bad-Deliver-To", from, ctx) end
   local tier = msg.Tier or "any-honest"
   if tier ~= "any-honest" and tier ~= "timelock" then return fail(base, "Tier-Unavailable", from, ctx) end
   if type(requestId) ~= "string" or requestId == "" or #requestId > 128 then return fail(base, "Missing-Request-Id", from, ctx) end
@@ -1234,9 +1253,10 @@ H["Request-Random"] = function(base, msg, from, now)
   setSeen(tostring((now + GUARD_MS) // SEEN_BUCKET_MS), key, r)
   GuardsChanged = true
   local list = Timelock.pending[tostring(r)] or {}
-  list[#list + 1] = { requester = from, requestId = requestId, charged = cost, sub = paid.sub, process = FromProcess or nil, at = now }
+  list[#list + 1] = { requester = from, requestId = requestId, charged = cost, sub = paid.sub, process = FromProcess or nil, at = now,
+    deliverTo = deliverTo }
   Timelock.pending[tostring(r)] = list
-  return reply(base, { requestId = requestId, round = r, price = cost, balance = Timelock.balances[from] })
+  return reply(base, { requestId = requestId, round = r, price = cost, balance = Timelock.balances[from], deliverTo = deliverTo })
 end
 
 H["Subscribe"] = function(base, msg, from, now)
@@ -2239,7 +2259,7 @@ local function info(now, healthNow)
     -- `pay-and-request': a Credit-Notice with X-Request-Id requests in one message.
     -- `effective-at`: the DAO's money and code actions wait (Gov.Apply);
     -- `exit-hatch`: Exit-Now while one waits.
-    features = { "act", "ready", "bond-join", "gov", "pay-and-request", "effective-at", "exit-hatch", "outage-grace" },
+    features = { "act", "ready", "bond-join", "gov", "pay-and-request", "effective-at", "exit-hatch", "outage-grace", "deliver-to" },
   }
 end
 
